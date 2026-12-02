@@ -310,12 +310,40 @@
     } catch {}
   }
 
+  /* Sans l'extension (page en ligne), les flux HLS s'ouvrent dans le lecteur intégré de m3u8player.online,
+     qui sait lire les flux que le navigateur bloque depuis un autre site. */
+  const EMBED = 'https://www.m3u8player.online/embed/m3u8?url=';
+  function showEmbed(link) {
+    stop();
+    P.link = link;
+    root.style.display = 'none';
+    let f = document.getElementById('nkm-embed');
+    if (!f) {
+      f = document.createElement('iframe');
+      f.id = 'nkm-embed';
+      f.allow = 'autoplay; fullscreen; picture-in-picture';
+      f.allowFullscreen = true;
+      f.referrerPolicy = 'no-referrer';
+      f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;background:#000';
+      document.body.appendChild(f);
+    }
+    f.src = EMBED + encodeURIComponent(link.url);
+    document.title = titleOf(link) + ' – Lecteur Naka';
+  }
+  function hideEmbed() {
+    const f = document.getElementById('nkm-embed');
+    if (f) f.remove();
+    root.style.display = '';
+  }
+
   async function load(link) {
+    hideEmbed();
     stop();
     P.link = link;
     P.live = false;
     P.qSel = -1;
     P.resumed = false;
+    const src = link.url;
     root.classList.remove('is-home');
     q('.nkm-err').hidden = true;
     const title = titleOf(link);
@@ -367,16 +395,16 @@
           let msg = (d.details || 'Erreur') + (code ? ' (HTTP ' + code + ')' : '');
           if (code === 403 || code === 401) msg += ' — accès refusé : le lien a sans doute expiré (rouvre la page de la vidéo puis le menu Naka), ou il faut un Referer.';
           else if (code === 404) msg += ' — le flux n\'existe plus à cette adresse.';
-          else if (!code && !HAS_EXT) msg += " — le serveur de la vidéo refuse d'être lu depuis un autre site (CORS) ou exige un Referer. Ce flux ne se lit qu'avec l'extension Naka installée.";
+          else if (!code && !HAS_EXT) msg += " — le serveur de la vidéo refuse d'être lu depuis un autre site. Ouvre ce lien avec l'extension Naka installée.";
           else if (d.details === 'manifestLoadError') msg += ' — serveur injoignable ou lien expiré.';
           showError(msg);
           destroyHls();
         }
       });
-      hls.loadSource(link.url);
+      hls.loadSource(src);
       hls.attachMedia(v);
     } else {
-      v.src = link.url; // MP4 / WebM direct, ou HLS natif (Safari)
+      v.src = src; // MP4 / WebM direct, ou HLS natif (Safari)
       play();
     }
     sync();
@@ -394,8 +422,12 @@
   }
   function route() {
     const link = fromHash();
-    if (link) load(link);
-    else showHome();
+    if (link && !HAS_EXT && isHls(link.url)) showEmbed(link); // page en ligne sans extension
+    else if (link) load(link);
+    else {
+      hideEmbed();
+      showHome();
+    }
   }
 
   const ALL = { origins: ['<all_urls>'] };
