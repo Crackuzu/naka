@@ -123,10 +123,11 @@
     return '#' + p.toString();
   }
   // Lien de partage : adresse du lecteur en ligne (réglée dans le menu de l'extension), sinon cette page
-  let webBase = '';
+  const DEFAULT_WEB = 'https://crackuzu.github.io/naka/'; // lecteur en ligne par défaut
+  let webBase = DEFAULT_WEB;
   if (HAS_EXT && chrome.storage) {
     chrome.storage.local.get('webBase').then(
-      (r) => (webBase = (r && r.webBase) || ''),
+      (r) => (webBase = r && r.webBase != null ? r.webBase : DEFAULT_WEB),
       () => {}
     );
   }
